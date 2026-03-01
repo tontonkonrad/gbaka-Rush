@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>🚌 Gbaka Rush — Abidjan</title>
+
+<!-- PWA Core -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FF6B00">
+
+<!-- iOS / Apple -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gbaka Rush">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="icon-512.png">
+
+<!-- Android / SEO -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Gbaka Rush">
+<meta name="description" content="Le jeu de bus Abidjanais ! Évite les obstacles et deviens légende !">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+
+<!-- Open Graph (partage réseaux sociaux) -->
+<meta property="og:title" content="🚌 Gbaka Rush — Abidjan">
+<meta property="og:description" content="Le jeu de course de bus Abidjanais ! Joue maintenant !">
+<meta property="og:type" content="website">
+
+<link href="https://fonts.googleapis.com/css2?family=Boogaloo&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#111;font-family:'Nunito',sans-serif;overflow:hidden;user-select:none;touch-action:none;}
+canvas{display:block;}
+
+/* ── MENU ── */
+#screen-menu{
+  position:fixed;inset:0;
+  background:linear-gradient(180deg,#0a1628 0%,#1a2a0e 60%,#0a1628 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:100;overflow:hidden;
+}
+.menu-road{
+  position:absolute;bottom:0;left:0;right:0;height:40%;
+  background:linear-gradient(180deg,#3a3a3a,#555);
+  border-top:4px solid #FFD700;
+}
+.menu-road::before{
+  content:'';position:absolute;top:50%;left:0;right:0;height:4px;
+  background:repeating-linear-gradient(90deg,#FFD700 0,#FFD700 40px,transparent 40px,transparent 80px);
+  animation:roadMove 0.5s linear infinite;
+}
+@keyframes roadMove{from{background-position:0}to{background-position:80px}}
+.menu-bus-anim{
+  position:absolute;bottom:42%;font-size:60px;
+  animation:busDrive 3s ease-in-out infinite;
+}
+@keyframes busDrive{0%,100%{left:-100px;opacity:0;}10%{opacity:1;}90%{opacity:1;}100%{left:calc(100% + 100px);opacity:0;}}
+
+.menu-title{
+  font-family:'Boogaloo',sans-serif;font-size:68px;color:#FFD700;
+  text-shadow:4px 4px 0 #FF6B00,8px 8px 0 rgba(0,0,0,0.5);
+  letter-spacing:4px;margin-bottom:4px;
+  animation:titleBounce 1.5s ease-in-out infinite;position:relative;z-index:2;
+}
+@keyframes titleBounce{0%,100%{transform:translateY(0) rotate(-1deg);}50%{transform:translateY(-12px) rotate(1deg);}}
+.menu-sub{font-size:16px;color:#aaa;margin-bottom:32px;letter-spacing:3px;position:relative;z-index:2;}
+
+.bus-picker{display:flex;gap:14px;margin-bottom:28px;position:relative;z-index:2;}
+.bus-opt{
+  width:72px;height:72px;border-radius:14px;cursor:pointer;border:3px solid transparent;
+  transition:all 0.2s;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;font-size:10px;font-weight:900;color:#fff;text-shadow:1px 1px 2px #000;
+}
+.bus-opt:hover{transform:scale(1.1) rotate(2deg);}
+.bus-opt.selected{border-color:#FFD700;box-shadow:0 0 24px rgba(255,215,0,0.6);transform:scale(1.15);}
+.bus-icon-big{font-size:28px;}
+
+.btn-play{
+  position:relative;z-index:2;
+  background:linear-gradient(135deg,#FF6B00,#FFD700);
+  border:none;border-radius:50px;padding:16px 56px;
+  font-family:'Boogaloo',sans-serif;font-size:30px;color:#000;
+  cursor:pointer;letter-spacing:2px;
+  box-shadow:0 6px 0 #CC5500,0 10px 24px rgba(255,107,0,0.5);
+  transition:all 0.15s;margin-bottom:14px;
+}
+.btn-play:hover{transform:translateY(-3px);box-shadow:0 9px 0 #CC5500;}
+.btn-play:active{transform:translateY(3px);box-shadow:0 2px 0 #CC5500;}
+.controls-hint{position:relative;z-index:2;color:#666;font-size:12px;text-align:center;line-height:2;}
+
+/* ── HUD ── */
+#hud{position:fixed;top:0;left:0;right:0;z-index:50;pointer-events:none;}
+.hud-top{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px 0;
+}
+.hud-score{font-family:'Boogaloo',sans-serif;font-size:26px;color:#FFD700;text-shadow:2px 2px 0 #000;}
+.hud-level{font-family:'Boogaloo',sans-serif;font-size:18px;color:#fff;background:rgba(0,0,0,0.5);border-radius:20px;padding:4px 14px;}
+.hud-lives{font-size:22px;letter-spacing:2px;}
+
+/* Barre de vitesse */
+.hud-speed-wrap{padding:6px 16px;}
+.hud-speed-bar{height:8px;background:rgba(255,255,255,0.1);border-radius:4px;overflow:hidden;}
+.hud-speed-fill{height:100%;border-radius:4px;transition:width 0.1s,background 0.3s;background:linear-gradient(90deg,#00FF88,#FFD700,#FF4444);}
+
+/* Power-up actif */
+#powerup-hud{
+  position:fixed;top:70px;left:50%;transform:translateX(-50%);
+  font-family:'Boogaloo',sans-serif;font-size:20px;color:#fff;
+  background:rgba(0,0,0,0.6);border-radius:20px;padding:6px 20px;
+  display:none;z-index:50;pointer-events:none;
+}
+
+/* Contrôles mobiles */
+#mobile-btns{
+  position:fixed;bottom:20px;left:0;right:0;
+  display:none;justify-content:space-between;
+  padding:0 30px;z-index:50;
+}
+.m-btn{
+  width:70px;height:70px;border-radius:50%;
+  background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.25);
+  font-size:28px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:background 0.1s;
+}
+.m-btn:active{background:rgba(255,255,255,0.3);}
+
+/* Popup message */
+#msg-popup{
+  position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Boogaloo',sans-serif;font-size:48px;color:#FFD700;
+  text-shadow:3px 3px 0 #000;pointer-events:none;z-index:200;
+  opacity:0;transition:opacity 0.3s;text-align:center;
+}
+
+/* Game Over */
+#screen-gameover{
+  position:fixed;inset:0;display:none;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:rgba(0,0,0,0.88);backdrop-filter:blur(6px);z-index:300;
+}
+.go-emoji{font-size:80px;margin-bottom:10px;animation:goShake 0.5s ease-in-out infinite;}
+@keyframes goShake{0%,100%{transform:rotate(-5deg);}50%{transform:rotate(5deg);}}
+.go-title{font-family:'Boogaloo',sans-serif;font-size:58px;color:#FF4444;margin-bottom:8px;}
+.go-score{font-family:'Boogaloo',sans-serif;font-size:32px;color:#FFD700;margin-bottom:4px;}
+.go-best{font-size:16px;color:#888;margin-bottom:6px;}
+.go-reason{font-size:18px;color:#aaa;margin-bottom:28px;}
+.go-stats{display:flex;gap:24px;margin-bottom:28px;}
+.go-stat{text-align:center;background:rgba(255,255,255,0.05);border-radius:12px;padding:12px 20px;}
+.go-stat-val{font-family:'Boogaloo',sans-serif;font-size:28px;color:#FFD700;}
+.go-stat-label{font-size:12px;color:#888;margin-top:2px;}
+.btn-retry{
+  background:linear-gradient(135deg,#FF6B00,#FFD700);border:none;border-radius:50px;
+  padding:14px 48px;font-family:'Boogaloo',sans-serif;font-size:26px;color:#000;
+  cursor:pointer;box-shadow:0 4px 0 #CC5500;margin-bottom:10px;
+  transition:all 0.15s;
+}
+.btn-retry:hover{transform:translateY(-2px);}
+.btn-menu2{background:transparent;border:2px solid #444;border-radius:50px;padding:10px 36px;font-family:'Boogaloo',sans-serif;font-size:18px;color:#666;cursor:pointer;}
+
+/* Level UP */
+#level-up{
+  position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Boogaloo',sans-serif;font-size:54px;color:#FFD700;
+  text-shadow:0 0 30px #FF6B00,3px 3px 0 #000;
+  pointer-events:none;z-index:200;opacity:0;transition:all 0.3s;
+}
+</style>
+</head>
+<body>
+
+<!-- MENU -->
+<div id="screen-menu">
+  <div class="menu-road"></div>
+  <div class="menu-bus-anim">🚌</div>
+  <div class="menu-title">🚌 GBAKA RUSH</div>
+  <div class="menu-sub">ABIDJAN FOREVER !</div>
+  <div class="bus-picker">
+    <div class="bus-opt selected" style="background:#E53935" onclick="pickBus(this,'#E53935')"><span class="bus-icon-big">🚌</span>Rouge</div>
+    <div class="bus-opt" style="background:#1E88E5" onclick="pickBus(this,'#1E88E5')"><span class="bus-icon-big">🚌</span>Bleu</div>
+    <div class="bus-opt" style="background:#43A047" onclick="pickBus(this,'#43A047')"><span class="bus-icon-big">🚌</span>Vert</div>
+    <div class="bus-opt" style="background:#FB8C00" onclick="pickBus(this,'#FB8C00')"><span class="bus-icon-big">🚌</span>Orange</div>
+    <div class="bus-opt" style="background:#8E24AA" onclick="pickBus(this,'#8E24AA')"><span class="bus-icon-big">🚌</span>Violet</div>
+  </div>
+  <button class="btn-play" onclick="startGame()">🚀 DÉMARRER !</button>
+  <div class="controls-hint">⬅ ➡ Changer de file &nbsp;|&nbsp; ESPACE = Klaxon<br>Mobile : swipe gauche/droite</div>
+
+  <!-- Bouton installer PWA (visible seulement si pas encore installé) -->
+  <button id="btn-install" onclick="installApp()" style="
+    display:none;position:relative;z-index:2;margin-top:14px;
+    background:rgba(255,255,255,0.12);border:2px solid rgba(255,255,255,0.3);
+    border-radius:30px;padding:10px 28px;color:#fff;
+    font-family:'Boogaloo',sans-serif;font-size:18px;cursor:pointer;
+    transition:all 0.2s;
+  ">📲 Installer sur mon téléphone</button>
+</div>
+
+<!-- HUD -->
+<div id="hud" style="display:none;">
+  <div class="hud-top">
+    <div class="hud-score">💰 <span id="score-val">0</span></div>
+    <div class="hud-level">Niveau <span id="level-val">1</span></div>
+    <div class="hud-lives" id="lives-val">❤️❤️❤️</div>
+  </div>
+  <div class="hud-speed-wrap">
+    <div class="hud-speed-bar"><div class="hud-speed-fill" id="speed-fill" style="width:20%"></div></div>
+  </div>
+</div>
+
+<div id="powerup-hud"></div>
+
+<!-- Canvas -->
+<canvas id="c"></canvas>
+
+<!-- Mobile -->
+<div id="mobile-btns">
+  <div class="m-btn" id="btn-left">⬅️</div>
+  <div class="m-btn" id="btn-right">➡️</div>
+</div>
+
+<!-- Messages -->
+<div id="msg-popup"></div>
+
+<!-- Popup power-up sponsorisé -->
+<div id="sponsored-popup" style="
+  position:fixed;top:110px;left:50%;
+  transform:translateX(-50%) translateY(-20px);
+  background:linear-gradient(135deg,rgba(20,20,20,0.95),rgba(40,40,40,0.95));
+  border:1px solid rgba(255,215,0,0.4);
+  border-radius:14px;padding:12px 24px;
+  text-align:center;z-index:200;
+  opacity:0;pointer-events:none;
+  transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  min-width:200px;
+"></div>
+<div id="level-up">⬆️ NIVEAU !</div>
+
+<!-- Game Over -->
+<div id="screen-gameover">
+  <div class="go-emoji" id="go-emoji">💥</div>
+  <div class="go-title">GAME OVER</div>
+  <div class="go-score">💰 <span id="go-score">0</span> FCFA</div>
+  <div class="go-best" id="go-best"></div>
+  <div class="go-reason" id="go-reason">Accident !</div>
+  <div class="go-stats">
+    <div class="go-stat"><div class="go-stat-val" id="go-dist">0</div><div class="go-stat-label">km parcourus</div></div>
+    <div class="go-stat"><div class="go-stat-val" id="go-clients">0</div><div class="go-stat-label">clients livrés</div></div>
+    <div class="go-stat"><div class="go-stat-val" id="go-level">1</div><div class="go-stat-label">niveau atteint</div></div>
+  </div>
+  <button class="btn-retry" onclick="startGame()">🔄 REJOUER !</button>
+  <button class="btn-menu2" onclick="backToMenu()">Menu</button>
+
+  <!-- Bloc sponsor game over -->
+  <div id="sponsor-gameover" style="
+    margin-top:20px;
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,215,0,0.2);
+    border-radius:16px;padding:14px 28px;
+    text-align:center;cursor:pointer;
+    transition:all 0.2s;
+  " onclick="openSponsorLink()">
+    <div style="font-size:10px;letter-spacing:3px;color:#555;margin-bottom:4px;">PARTENAIRE OFFICIEL</div>
+    <div id="go-sponsor-logo" style="font-size:32px;margin-bottom:4px;">🏆</div>
+    <div id="go-sponsor-nom" style="font-family:'Boogaloo';font-size:22px;color:#FFD700;"></div>
+    <div id="go-sponsor-slogan" style="font-size:12px;color:#888;margin-top:2px;font-style:italic;"></div>
+    <div style="font-size:10px;color:#444;margin-top:6px;">Appuyez pour en savoir plus →</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;}
+resize();
+window.addEventListener('resize',resize);
+
+// ── CONFIG ──
+const LANES = 3;
+
+// ════════════════════════════════════════════
+// 🎯 CONFIGURATION SPONSORS — À REMPLIR
+// Remplacez les valeurs ci-dessous par les
+// vraies infos du sponsor avant publication
+// ════════════════════════════════════════════
+const SPONSORS = {
+  bus: {
+    active: true,
+    ligne1: "VOTRE MARQUE ICI",   // Ex: "MTN CÔTE D'IVOIRE"
+    ligne2: "www.votresite.ci",    // Ex: "www.mtn.ci"
+    couleurTexte: "#FFD700",       // Couleur du texte sur le bus
+    couleurBande: "rgba(0,0,0,0.6)", // Fond de la bande pub
+  },
+  powerups: {
+    turbo:  { active: true, nom: "SPONSOR A",  slogan: "Foncez avec nous !" },
+    shield: { active: true, nom: "SPONSOR B",  slogan: "On vous protège !" },
+    magnet: { active: true, nom: "SPONSOR C",  slogan: "Attirez la chance !" },
+    x2:     { active: true, nom: "SPONSOR D",  slogan: "Doublez vos gains !" },
+  },
+  gameover: {
+    active: true,
+    nom: "PARTENAIRE OFFICIEL",
+    slogan: "Jouez. Gagnez. Profitez.",
+    logo: "🏆",                   // Remplacer par une vraie image si dispo
+    couleur: "#FFD700",
+    lien: "https://www.votresite.ci",
+  }
+};
+const LANE_W = 100;
+let BUS_COLOR = '#E53935';
+
+// ── ÉTAT ──
+let state = 'menu';
+let score = 0;
+let bestScore = parseInt(localStorage.getItem('gbaka_best')||'0');
+let lives = 5;
+let level = 1;
+let distance = 0;
+let clientsDelivered = 0;
+let gameSpeed = 1.2;
+let frame = 0;
+let invincible = 0; // frames d'invincibilité après impact
+
+// Bus
+let bus = {
+  lane: 1,        // 0,1,2
+  targetLane: 1,
+  x: 0, y: 0,
+  laneX: 0,
+  w: 64, h: 36,
+  changingLane: false,
+  laneProgress: 1,
+  shake: 0,
+  shakeX: 0,
+};
+
+// Objets
+let obstacles = [];
+let coins = [];
+let powerups = [];
+let clients = [];
+let particles = [];
+let floats = [];
+let raindrops = [];
+
+// Power-up actif
+let activePowerup = null;
+let powerupTimer = 0;
+
+// Pluie
+let isRaining = false;
+let rainTimer = 0;
+let groundWet = 0;
+
+// Route scroll
+let roadOffset = 0;
+let buildingOffset = 0;
+
+// Potholes (décos route)
+let potholePool = [];
+
+// Input
+const keys = {};
+window.addEventListener('keydown', e=>{
+  if(!keys[e.key]){
+    keys[e.key]=true;
+    if(state==='playing'){
+      if(e.key==='ArrowLeft'||e.key==='a'||e.key==='q') changeLane(-1);
+      if(e.key==='ArrowRight'||e.key==='d') changeLane(1);
+      if(e.key===' ') honk();
+    }
+  }
+});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+
+// Mobile swipe
+let touchX = 0;
+canvas.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX;e.preventDefault();},{passive:false});
+canvas.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-touchX;
+  if(Math.abs(dx)>40&&state==='playing'){if(dx<0)changeLane(-1);else changeLane(1);}
+  e.preventDefault();
+},{passive:false});
+
+// Boutons mobile
+document.getElementById('btn-left').addEventListener('touchstart',e=>{e.preventDefault();if(state==='playing')changeLane(-1);},{passive:false});
+document.getElementById('btn-right').addEventListener('touchstart',e=>{e.preventDefault();if(state==='playing')changeLane(1);},{passive:false});
+
+// ── LANE UTILS ──
+function laneToX(lane){ return W/2 + (lane-1)*LANE_W; }
+
+// ── INIT ──
+function initGame(){
+  score=0; lives=5; level=1; distance=0; clientsDelivered=0;
+  gameSpeed=1.2; frame=0; invincible=0;
+  obstacles=[]; coins=[]; powerups=[]; clients=[]; particles=[]; floats=[]; raindrops=[];
+  activePowerup=null; powerupTimer=0;
+  isRaining=false; rainTimer=0; groundWet=0;
+  potholePool=[];
+  bus.lane=1; bus.targetLane=1; bus.laneProgress=1; bus.changingLane=false;
+  bus.shake=0; bus.shakeX=0;
+  roadOffset=0;
+  for(let i=0;i<30;i++) spawnPothole(-(i*80));
+  updateHUD();
+}
+
+// ── SPAWN ──
+let spawnTimer=0;
+let coinTimer=0;
+let clientTimer=0;
+let powerupSpawnTimer=0;
+
+function spawnObstacle(){
+  const types=[
+    {type:'car',w:40,h:22,color:'#e74c3c',emoji:'🚗',pts:-1,label:'Voiture'},
+    {type:'car',w:40,h:22,color:'#3498db',emoji:'🚙',pts:-1,label:'4x4'},
+    {type:'moto',w:20,h:14,color:'#f39c12',emoji:'🏍️',pts:-1,label:'Moto'},
+    {type:'pothole',w:30,h:20,color:'#5d4037',emoji:'🕳️',pts:-1,label:'Nid de poule'},
+    ...(level>=5?[{type:'police',w:44,h:24,color:'#1565C0',emoji:'🚔',pts:-2,label:'Police !'}]:[]),
+    ...(level>=4?[{type:'worowo',w:38,h:20,color:'#FFD700',emoji:'🛺',pts:-1,label:'Wôrô-wôrô !'}]:[]),
+    {type:'market',w:50,h:30,color:'#8B4513',emoji:'🏪',pts:-1,label:'Étalage'},
+    {type:'goat',w:25,h:20,color:'#795548',emoji:'🐐',pts:-1,label:'Chèvre !'},
+  ];
+  // Éviter obstacles sur même file consécutifs
+  const lane = Math.floor(Math.random()*LANES);
+  const t = types[Math.floor(Math.random()*types.length)];
+  obstacles.push({
+    x: laneToX(lane), y:-60, lane,
+    w:t.w, h:t.h, color:t.color, emoji:t.emoji,
+    type:t.type, label:t.label,
+    speed: gameSpeed + (t.type==='police'?1:0),
+    wobble: 0, wobbleDir: 1,
+  });
+}
+
+function spawnCoin(){
+  // Pattern de pièces en ligne ou en arc
+  const lane=Math.floor(Math.random()*LANES);
+  const n=3+Math.floor(Math.random()*5);
+  for(let i=0;i<n;i++){
+    const cl = Math.min(LANES-1, Math.max(0, lane + (Math.floor(Math.random()*3)-1)));
+    coins.push({x:laneToX(cl), y:-60-i*40, lane:cl, r:10, angle:0, taken:false});
+  }
+}
+
+function spawnClient(){
+  const lane=Math.floor(Math.random()*LANES);
+  clients.push({x:laneToX(lane), y:-60, lane, wave:0, reward:500+Math.floor(Math.random()*1500)});
+}
+
+function spawnPowerup(){
+  const types=[
+    {id:'turbo',   emoji:'⚡', label:'TURBO !',    color:'#FFD700', dur:300},
+    {id:'shield',  emoji:'🛡️', label:'BOUCLIER !', color:'#4DB8FF', dur:400},
+    {id:'magnet',  emoji:'🧲', label:'AIMANT !',   color:'#FF6B00', dur:350},
+    {id:'x2',      emoji:'×2', label:'DOUBLE SCORE !', color:'#FF00FF', dur:300},
+  ];
+  const t=types[Math.floor(Math.random()*types.length)];
+  const lane=Math.floor(Math.random()*LANES);
+  powerups.push({x:laneToX(lane),y:-60,lane,...t,pulse:0,taken:false});
+}
+
+function spawnPothole(yOverride=null){
+  const lane=Math.floor(Math.random()*LANES);
+  potholePool.push({
+    x:laneToX(lane)+(Math.random()-0.5)*30,
+    y:yOverride!==null?yOverride:-60,
+    r:8+Math.random()*12,
+    wet:isRaining,
+  });
+}
+
+// ── GAME LOGIC ──
+function changeLane(dir){
+  const newLane = bus.lane+dir;
+  if(newLane<0||newLane>=LANES) return;
+  bus.targetLane=newLane;
+  bus.lane=newLane;
+  bus.changingLane=true;
+  bus.laneProgress=0;
+}
+
+function honk(){
+  try{
+    const ac=new AudioContext();
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.connect(g);g.connect(ac.destination);
+    o.frequency.value=280;
+    g.gain.setValueAtTime(0.4,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.4);
+    o.start();o.stop(ac.currentTime+0.4);
+  }catch(e){}
+}
+
+function beep(freq,dur,vol=0.3){
+  try{
+    const ac=new AudioContext();
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.connect(g);g.connect(ac.destination);
+    o.frequency.value=freq;
+    g.gain.setValueAtTime(vol,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+dur);
+    o.start();o.stop(ac.currentTime+dur);
+  }catch(e){}
+}
+
+function showFloat(text, x, y, color='#FFD700'){
+  floats.push({text,x,y,vy:-1.5,life:1,color});
+}
+
+function showMsg(text){
+  const el=document.getElementById('msg-popup');
+  el.innerHTML=text;el.style.opacity='1';
+  setTimeout(()=>el.style.opacity='0',1400);
+}
+
+function showSponsoredPowerup(id){
+  const sp = SPONSORS.powerups[id];
+  if(!sp || !sp.active) return;
+  const icons={'turbo':'⚡','shield':'🛡️','magnet':'🧲','x2':'×2'};
+  // Popup avec branding sponsor
+  const el = document.getElementById('sponsored-popup');
+  el.innerHTML = `
+    <div style="font-size:13px;color:#aaa;letter-spacing:1px;margin-bottom:2px;">OFFERT PAR</div>
+    <div style="font-size:22px;font-weight:900;color:#FFD700;">${sp.nom}</div>
+    <div style="font-size:13px;color:#fff;margin-top:2px;font-style:italic;">"${sp.slogan}"</div>
+  `;
+  el.style.opacity='1';el.style.transform='translateX(-50%) translateY(0)';
+  setTimeout(()=>{
+    el.style.opacity='0';
+    el.style.transform='translateX(-50%) translateY(-20px)';
+  }, 2500);
+}
+
+function spawnParticles(x,y,color,n=10){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    const sp=2+Math.random()*5;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,color,life:1,size:3+Math.random()*5});
+  }
+}
+
+function hit(reason){
+  if(invincible>0) return;
+  if(activePowerup==='shield'){
+    activePowerup=null; powerupTimer=0;
+    showMsg('🛡️ BOUCLIER BRISÉ !');
+    bus.shake=20;
+    beep(200,0.3);
+    invincible=120;
+    return;
+  }
+  lives--;
+  bus.shake=30;
+  beep(150,0.5,0.4);
+  spawnParticles(bus.x, bus.y, '#FF4444', 15);
+  showFloat('💥 '+reason, bus.x, bus.y-60, '#FF4444');
+  invincible=150;
+  updateHUD();
+  if(lives<=0) endGame(reason);
+}
+
+function levelUp(){
+  level++;
+  gameSpeed = [0,1.2,1.6,2.0,2.5,3.0,3.5,4.0,4.5,5.0,5.5][Math.min(10,level)];
+  const el=document.getElementById('level-up');
+  const lvlMsgs = ['','🚌 En route !','🚦 Ça chauffe !','💨 On accélère !','🛺 Attention !','🚔 Police en vue !','🌧️ Route mouillée !','🔥 Chauffeur pro !','💥 Sans pitié !','⚡ Turbo mode !','👑 LÉGENDE ABIDJAN !'];
+    el.textContent=`🔥 NIVEAU ${level} — ${lvlMsgs[Math.min(10,level)]}`;
+  el.style.opacity='1';
+  el.style.transform='translate(-50%,-50%) scale(1.3)';
+  beep(880,0.15);setTimeout(()=>beep(1100,0.15),150);setTimeout(()=>beep(1320,0.3),300);
+  setTimeout(()=>{el.style.opacity='0';el.style.transform='translate(-50%,-50%) scale(1)';},1500);
+}
+
+function update(dt){
+  frame++;
+  distance += gameSpeed*dt*0.01;
+
+  // Level up tous les 500 points
+  const newLevel = Math.min(10, 1+Math.floor(score/800));
+  if(newLevel>level){ levelUp(); }
+
+  // Vitesse de base
+  let spd = gameSpeed;
+  if(activePowerup==='turbo') spd*=1.8;
+  if(isRaining) spd = Math.min(spd, spd*(1-groundWet*0.3));
+
+  // Bus position
+  const targetX = laneToX(bus.targetLane);
+  bus.x += (targetX - bus.x)*0.18*dt;
+  bus.y = H - 160;
+  if(bus.shake>0){
+    bus.shakeX = (Math.random()-0.5)*bus.shake*0.5;
+    bus.shake-=2*dt;
+  } else {bus.shakeX=0;}
+  if(invincible>0) invincible-=dt;
+
+  // Scroll route
+  roadOffset = (roadOffset + spd*dt*2) % 80;
+  buildingOffset = (buildingOffset + spd*dt*0.5) % 600;
+
+  // Potholes scroll
+  potholePool.forEach(p=>p.y+=spd*dt);
+  potholePool=potholePool.filter(p=>p.y<H+50);
+  if(potholePool.length<15) spawnPothole();
+
+  // Spawns
+  spawnTimer-=dt;
+  if(spawnTimer<=0){
+    spawnObstacle();
+    spawnTimer = Math.max(55, 200-level*12);
+  }
+  coinTimer-=dt;
+  if(coinTimer<=0){ spawnCoin(); coinTimer=60+Math.random()*40; }
+  clientTimer-=dt;
+  if(clientTimer<=0){ spawnClient(); clientTimer=120+Math.random()*80; }
+  powerupSpawnTimer-=dt;
+  if(powerupSpawnTimer<=0){ spawnPowerup(); powerupSpawnTimer=300+Math.random()*200; }
+
+  // Update obstacles
+  obstacles.forEach((o,i)=>{
+    o.y+=spd*dt*(o.type==='police'?1.15:1);
+    o.wobble+=(0.05+Math.random()*0.02)*o.wobbleDir*dt;
+    if(Math.abs(o.wobble)>0.15) o.wobbleDir*=-1;
+    // Collision
+    if(!activePowerup || activePowerup!=='shield'){
+      if(Math.abs(o.x-bus.x)<(o.w/2+bus.w/2-20) && Math.abs(o.y-bus.y)<(o.h/2+bus.h/2-18) && invincible<=0){
+        hit(o.label);
+        spawnParticles(o.x,o.y,o.color,12);
+        obstacles.splice(i,1); return;
+      }
+    }
+    // Worowo freine brutalement aléatoirement
+    if(o.type==='worowo'){
+      if(!o.braking && Math.random()<0.003) { o.braking=true; o.brakeTimer=40+Math.random()*60; }
+      if(o.braking){
+        o.speed = Math.max(0.3, o.speed*0.92);
+        o.brakeTimer--;
+        if(o.brakeTimer<=0){ o.braking=false; o.speed=gameSpeed; }
+      }
+    }
+    if(o.y>H+60) obstacles.splice(i,1);
+  });
+
+  // Coins
+  const magnetRadius = activePowerup==='magnet' ? 150 : 35;
+  coins.forEach((c,i)=>{
+    c.y+=spd*dt;
+    c.angle+=0.08*dt;
+    if(!c.taken){
+      const dx=bus.x-c.x, dy=bus.y-c.y;
+      if(activePowerup==='magnet'){
+        const dist=Math.hypot(dx,dy);
+        if(dist<magnetRadius){ c.x+=dx*0.15*dt; c.y+=dy*0.15*dt; }
+      }
+      if(Math.hypot(dx,dy)<magnetRadius*0.35){
+        c.taken=true;
+        const val = activePowerup==='x2'?200:100;
+        score+=val;
+        beep(660,0.08,0.15);
+        showFloat('+'+val+' FCFA', c.x, c.y-20, '#FFD700');
+        spawnParticles(c.x,c.y,'#FFD700',4);
+      }
+    }
+    if(c.y>H+30||c.taken) coins.splice(i,1);
+  });
+
+  // Clients
+  clients.forEach((cl,i)=>{
+    cl.y+=spd*dt;
+    cl.wave+=0.06*dt;
+    const dx=bus.x-cl.x, dy=bus.y-cl.y;
+    if(Math.hypot(dx,dy)<50){
+      const val = activePowerup==='x2'?cl.reward*2:cl.reward;
+      score+=val;
+      clientsDelivered++;
+      beep(880,0.1);beep(1100,0.15);
+      showFloat(`+${val.toLocaleString()} FCFA 🧍`, cl.x, cl.y-30, '#00FF88');
+      spawnParticles(cl.x,cl.y,'#00FF88',8);
+      clients.splice(i,1); return;
+    }
+    if(cl.y>H+30) clients.splice(i,1);
+  });
+
+  // Power-ups
+  powerups.forEach((p,i)=>{
+    p.y+=spd*dt;
+    p.pulse+=0.08*dt;
+    const dx=bus.x-p.x, dy=bus.y-p.y;
+    if(!p.taken && Math.hypot(dx,dy)<44){
+      p.taken=true;
+      activePowerup=p.id; powerupTimer=p.dur;
+      showMsg(`${p.emoji} ${p.label}`);
+      spawnParticles(p.x,p.y,p.color,16);
+      beep(1320,0.2);
+      showSponsoredPowerup(p.id);
+    }
+    if(p.y>H+30||p.taken) powerups.splice(i,1);
+  });
+
+  // Power-up timer
+  if(activePowerup && powerupTimer>0){
+    powerupTimer-=dt;
+    if(powerupTimer<=0){ activePowerup=null; showFloat('Power-up terminé', bus.x, bus.y-60,'#aaa'); }
+    const el=document.getElementById('powerup-hud');
+    el.style.display='block';
+    const icons={'turbo':'⚡','shield':'🛡️','magnet':'🧲','x2':'×2'};
+    el.textContent=`${icons[activePowerup]||''} ${Math.ceil(powerupTimer/60)}s`;
+  } else {
+    document.getElementById('powerup-hud').style.display='none';
+  }
+
+  // Pluie
+  rainTimer+=dt;
+  if(!isRaining&&rainTimer>400+Math.random()*500){
+    isRaining=true;rainTimer=0;showFloat('🌧️ Pluie tropicale !',W/2,H/2,'#4488FF');
+  }
+  if(isRaining){
+    groundWet=Math.min(1,groundWet+0.0008*dt);
+    for(let i=0;i<8;i++) raindrops.push({x:Math.random()*W,y:Math.random()*H,vy:8+Math.random()*6,vx:2,life:0.8+Math.random()*0.4});
+    if(rainTimer>180+Math.random()*250){isRaining=false;rainTimer=0;}
+  } else {groundWet=Math.max(0,groundWet-0.0005*dt);}
+  raindrops.forEach((r,i)=>{r.x+=r.vx*dt;r.y+=r.vy*dt;r.life-=0.04*dt;if(r.life<=0||r.y>H)raindrops.splice(i,1);});
+
+  // Particules & floats
+  particles.forEach((p,i)=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=0.15*dt;p.life-=0.025*dt;if(p.life<=0)particles.splice(i,1);});
+  floats.forEach((f,i)=>{f.y+=f.vy*dt;f.life-=0.018*dt;if(f.life<=0)floats.splice(i,1);});
+
+  updateHUD();
+}
+
+// ── DESSIN ──
+function draw(){
+  // Fond ciel
+  const skyColor = isRaining ? '#1a2540' : (frame%1200<600?'#0a1628':'#162040');
+  ctx.fillStyle=skyColor;
+  ctx.fillRect(0,0,W,H);
+
+  // Bâtiments Abidjan en fond
+  drawBackground();
+
+  // Route principale (3 files)
+  drawRoad();
+
+  // Nids de poule
+  potholePool.forEach(p=>{
+    ctx.beginPath();
+    ctx.ellipse(p.x,p.y,p.r,p.r*0.6,0,0,Math.PI*2);
+    ctx.fillStyle = groundWet>0.3?'rgba(50,90,140,0.7)':'rgba(40,25,10,0.8)';
+    ctx.fill();
+  });
+
+  // Pièces
+  coins.forEach(c=>{
+    if(c.taken) return;
+    ctx.save();
+    ctx.translate(c.x,c.y);
+    ctx.rotate(c.angle);
+    const g=ctx.createRadialGradient(0,0,2,0,0,10);
+    g.addColorStop(0,'#FFE55C');g.addColorStop(1,'#FF9500');
+    ctx.beginPath();ctx.arc(0,0,10,0,Math.PI*2);
+    ctx.fillStyle=g;ctx.fill();
+    ctx.fillStyle='#000';ctx.font='bold 9px Boogaloo';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('F',0,1);
+    ctx.restore();
+  });
+
+  // Clients
+  clients.forEach(cl=>{
+    ctx.save();
+    ctx.translate(cl.x,cl.y+Math.sin(cl.wave)*6);
+    ctx.font='28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('🧍',0,0);
+    ctx.fillStyle='rgba(0,255,136,0.9)';ctx.font='bold 9px Nunito';
+    ctx.fillText('MONTE !',0,20);
+    ctx.restore();
+  });
+
+  // Power-ups
+  powerups.forEach(p=>{
+    if(p.taken) return;
+    const glow=Math.sin(p.pulse)*0.3+0.7;
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.shadowBlur=20;ctx.shadowColor=p.color;
+    ctx.globalAlpha=glow;
+    ctx.beginPath();ctx.arc(0,0,22,0,Math.PI*2);
+    ctx.fillStyle=p.color+'44';ctx.fill();
+    ctx.strokeStyle=p.color;ctx.lineWidth=2;ctx.stroke();
+    ctx.globalAlpha=1;ctx.shadowBlur=0;
+    ctx.font='22px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(p.emoji,0,2);
+    ctx.restore();
+  });
+
+  // Obstacles
+  obstacles.forEach(o=>{
+    ctx.save();
+    ctx.translate(o.x,o.y);
+    ctx.rotate(o.wobble);
+    if(o.type==='police'){
+      // Voiture police
+      ctx.fillStyle='#fff';ctx.fillRect(-22,-12,44,24);
+      ctx.fillStyle='#1565C0';ctx.fillRect(-22,-12,22,24);
+      const s=Math.sin(frame*0.2);
+      ctx.fillStyle=s>0?'#FF0000':'#0000FF';ctx.fillRect(-4,-16,8,6);
+      ctx.shadowBlur=12;ctx.shadowColor=s>0?'#FF0000':'#0000FF';ctx.fill();ctx.shadowBlur=0;
+    } else if(o.type==='pothole'){
+      ctx.beginPath();ctx.ellipse(0,0,o.w/2,o.h/2,0,0,Math.PI*2);
+      ctx.fillStyle='#3d1a00';ctx.fill();
+      ctx.strokeStyle='#5d4037';ctx.lineWidth=2;ctx.stroke();
+    } else if(o.type==='worowo'){
+      // Taxi jaune Abidjan
+      ctx.fillStyle='#FFD700';
+      ctx.beginPath();
+      ctx.roundRect(-o.w/2,-o.h/2,o.w,o.h,4);
+      ctx.fill();
+      // Bande noire latérale
+      ctx.fillStyle='#111';
+      ctx.fillRect(-o.w/2+4,-2,o.w-8,4);
+      // Pare-brise
+      ctx.fillStyle='rgba(180,230,255,0.8)';
+      ctx.fillRect(-o.w/2+2,-o.h/2+2,o.w-4,7);
+      // Feux stop si freinage
+      if(o.braking){
+        ctx.fillStyle='#FF0000';
+        ctx.fillRect(-o.w/2,-o.h/2-5,8,5);
+        ctx.fillRect(o.w/2-8,-o.h/2-5,8,5);
+        ctx.shadowBlur=10; ctx.shadowColor='#FF0000'; ctx.fill(); ctx.shadowBlur=0;
+        // Texte STOP
+        ctx.fillStyle='#FF4444';
+        ctx.font='bold 10px Boogaloo';ctx.textAlign='center';
+        ctx.fillText('STOP!',0,-o.h/2-14);
+      }
+      // Numéro taxi
+      ctx.fillStyle='#000';ctx.font='bold 8px Boogaloo';ctx.textAlign='center';
+      ctx.fillText('TAXI',0,4);
+    } else if(o.type==='goat'){
+      ctx.font='28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('🐐',0,0);
+    } else if(o.type==='market'){
+      ctx.font='28px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('🏪',0,0);
+    } else {
+      ctx.fillStyle=o.color;ctx.fillRect(-o.w/2,-o.h/2,o.w,o.h);
+      ctx.fillStyle='rgba(255,255,200,0.7)';
+      ctx.fillRect(o.w/2-8,-o.h/2+2,6,5);ctx.fillRect(o.w/2-8,o.h/2-7,6,5);
+    }
+    // Label
+    ctx.globalAlpha=0.8;ctx.fillStyle='#fff';ctx.font='bold 9px Nunito';ctx.textAlign='center';
+    ctx.fillText(o.label,0,o.h/2+12);ctx.globalAlpha=1;
+    ctx.restore();
+  });
+
+  // Bus joueur
+  drawBus();
+
+  // Particules
+  particles.forEach(p=>{
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();
+  });ctx.globalAlpha=1;
+
+  // Floats
+  floats.forEach(f=>{
+    ctx.globalAlpha=Math.min(1,f.life*2);
+    ctx.fillStyle=f.color;
+    ctx.font='bold 18px Boogaloo';ctx.textAlign='center';
+    ctx.fillText(f.text,f.x,f.y);
+  });ctx.globalAlpha=1;
+
+  // Pluie
+  if(isRaining||groundWet>0.05){
+    ctx.globalAlpha=Math.max(groundWet,isRaining?0.6:0)*0.7;
+    ctx.strokeStyle='#aaddff';ctx.lineWidth=1;
+    raindrops.forEach(r=>{
+      ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(r.x+r.vx*1.5,r.y+12);ctx.stroke();
+    });
+    ctx.globalAlpha=1;
+    if(isRaining){
+      ctx.fillStyle=`rgba(10,30,70,${0.18*groundWet+0.05})`;
+      ctx.fillRect(0,0,W,H);
+    }
+    // Indicateur pluie
+    ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(8,H-40,220,28);ctx.fillStyle='#aaddff';
+    ctx.font='13px Nunito';ctx.textAlign='left';
+    ctx.fillText(`🌧️ Sol mouillé ${Math.floor(groundWet*100)}% — Freinage réduit !`,14,H-22);
+  }
+
+  // Bouclier visuel
+  if(activePowerup==='shield'){
+    ctx.strokeStyle=`rgba(77,184,255,${0.4+Math.sin(frame*0.1)*0.2})`;
+    ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(bus.x+bus.shakeX,bus.y,40,0,Math.PI*2);ctx.stroke();
+  }
+
+  // Turbo trainée
+  if(activePowerup==='turbo'){
+    ctx.fillStyle='rgba(255,200,0,0.15)';
+    ctx.fillRect(bus.x+bus.shakeX-bus.w/2,bus.y+bus.h/2,bus.w,40+Math.random()*20);
+  }
+}
+
+function drawBackground(){
+  // Ciel + soleil/nuages
+  if(!isRaining){
+    ctx.fillStyle='#FFD700';
+    ctx.beginPath();ctx.arc(W*0.8,80,35,0,Math.PI*2);ctx.fill();
+  }
+  // Palmiers en fond
+  const palms=[W*0.05,W*0.15,W*0.82,W*0.93];
+  palms.forEach(px=>{
+    ctx.fillStyle='#5d4037';ctx.fillRect(px-4,H*0.3,8,H*0.4);
+    ctx.font='36px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🌴',px,H*0.3+10);
+  });
+  // Bâtiments côtés
+  const bldgs=[
+    {x:W*0.02,w:80,h:120,c:'#c0392b'},{x:W*0.06,w:60,h:90,c:'#2980b9'},
+    {x:W*0.88,w:70,h:110,c:'#27ae60'},{x:W*0.93,w:50,h:80,c:'#8e44ad'},
+  ];
+  bldgs.forEach(b=>{
+    ctx.fillStyle=b.c;ctx.fillRect(b.x,H*0.45-b.h,b.w,b.h);
+    // Fenêtres
+    ctx.fillStyle='rgba(255,255,150,0.5)';
+    for(let r=0;r<3;r++) for(let c=0;c<2;c++)
+      ctx.fillRect(b.x+8+c*20,H*0.45-b.h+10+r*25,12,16);
+  });
+}
+
+function drawRoad(){
+  const roadLeft=W/2-LANE_W*1.5;
+  const roadRight=W/2+LANE_W*1.5;
+  const roadW=roadRight-roadLeft;
+
+  // Asphalte
+  ctx.fillStyle=groundWet>0.3?'#2a2a3a':'#444';
+  ctx.fillRect(roadLeft,0,roadW,H);
+
+  // Reflets de pluie sur route
+  if(groundWet>0.2){
+    const g=ctx.createLinearGradient(roadLeft,0,roadRight,0);
+    g.addColorStop(0,'rgba(100,150,200,0)');
+    g.addColorStop(0.5,`rgba(100,150,200,${groundWet*0.15})`);
+    g.addColorStop(1,'rgba(100,150,200,0)');
+    ctx.fillStyle=g;ctx.fillRect(roadLeft,0,roadW,H);
+  }
+
+  // Bords route
+  ctx.fillStyle='#FFD700';
+  ctx.fillRect(roadLeft-6,0,6,H);
+  ctx.fillRect(roadRight,0,6,H);
+
+  // Lignes de file pointillées
+  for(let lane=1;lane<LANES;lane++){
+    const lx=roadLeft+lane*LANE_W;
+    ctx.strokeStyle='rgba(255,255,255,0.5)';
+    ctx.lineWidth=3;
+    ctx.setLineDash([40,40]);
+    ctx.lineDashOffset=-roadOffset;
+    ctx.beginPath();ctx.moveTo(lx,0);ctx.lineTo(lx,H);ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Lignes de bord solides
+  ctx.strokeStyle='rgba(255,255,255,0.8)';ctx.lineWidth=4;ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(roadLeft,0);ctx.lineTo(roadLeft,H);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(roadRight,0);ctx.lineTo(roadRight,H);ctx.stroke();
+
+  // Panneau de rue Abidjan
+  if(Math.floor(distance)%30===0){
+    ctx.fillStyle='#1a6b1a';ctx.fillRect(roadLeft-60,H*0.4,50,20);
+    ctx.fillStyle='#fff';ctx.font='bold 8px Nunito';ctx.textAlign='center';
+    ctx.fillText('ABIDJAN',roadLeft-35,H*0.4+13);
+  }
+}
+
+function drawBus(){
+  const x=bus.x+bus.shakeX, y=bus.y;
+  const flicker = invincible>0 && Math.floor(invincible/6)%2===0;
+  if(flicker) return;
+
+  ctx.save();
+  ctx.translate(x,y);
+
+  const W2=bus.w/2, H2=bus.h/2;
+
+  // ── OMBRE SOL ──
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0,H2+6,W2*0.9,5,0,0,Math.PI*2);
+  ctx.fill();
+
+  // ── ROUES ──
+  ctx.fillStyle='#222';
+  [[-W2+6, H2-2],[W2-6, H2-2],[-W2+6,-H2+2],[W2-6,-H2+2]].forEach(([wx,wy])=>{
+    ctx.beginPath();ctx.ellipse(wx,wy,7,5,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#555';ctx.lineWidth=1.5;ctx.stroke();
+    // Jante
+    ctx.fillStyle='#888';ctx.beginPath();ctx.ellipse(wx,wy,3,2.5,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#222';
+  });
+
+  // ── CHASSIS ──
+  ctx.fillStyle='#333';
+  ctx.fillRect(-W2,-H2+4,bus.w,bus.h-8);
+
+  // ── CARROSSERIE PRINCIPALE ──
+  ctx.fillStyle=BUS_COLOR;
+  ctx.beginPath();
+  ctx.roundRect(-W2,-H2,bus.w,bus.h,5);
+  ctx.fill();
+
+  // ── REFLET CARROSSERIE ──
+  const reflet=ctx.createLinearGradient(0,-H2,0,H2);
+  reflet.addColorStop(0,'rgba(255,255,255,0.25)');
+  reflet.addColorStop(0.4,'rgba(255,255,255,0.05)');
+  reflet.addColorStop(1,'rgba(0,0,0,0.15)');
+  ctx.fillStyle=reflet;
+  ctx.beginPath();ctx.roundRect(-W2,-H2,bus.w,bus.h,5);ctx.fill();
+
+  // ── BANDES DÉCORATIVES (style gbaka) ──
+  ctx.fillStyle='rgba(0,0,0,0.35)';
+  ctx.fillRect(-W2,-H2+8,bus.w,3);
+  ctx.fillRect(-W2,H2-11,bus.w,3);
+  ctx.fillStyle='rgba(255,255,255,0.5)';
+  ctx.fillRect(-W2,-H2+11,bus.w,2);
+  ctx.fillRect(-W2,H2-8,bus.w,2);
+
+  // ── PARE-BRISE AVANT (haut) ──
+  ctx.fillStyle='rgba(160,220,255,0.75)';
+  ctx.beginPath();
+  ctx.roundRect(-W2+4,-H2+1,bus.w-8,10,3);
+  ctx.fill();
+  // Reflet pare-brise
+  ctx.fillStyle='rgba(255,255,255,0.4)';
+  ctx.fillRect(-W2+6,-H2+2,10,3);
+
+  // ── FENÊTRES LATÉRALES ──
+  const winColor = activePowerup==='shield'?'rgba(100,200,255,0.85)':'rgba(180,225,255,0.7)';
+  ctx.fillStyle=winColor;
+  [-18,-6,6].forEach(wx=>{
+    ctx.beginPath();
+    ctx.roundRect(wx,-H2+13,10,7,2);
+    ctx.fill();
+    // Reflet vitre
+    ctx.fillStyle='rgba(255,255,255,0.5)';
+    ctx.fillRect(wx+1,-H2+14,3,2);
+    ctx.fillStyle=winColor;
+  });
+
+  // ── PHARES AVANT ──
+  ctx.fillStyle='#FFFFA0';
+  ctx.shadowBlur=8;ctx.shadowColor='#FFFF00';
+  ctx.beginPath();ctx.roundRect(-W2+1,-H2+1,9,6,2);ctx.fill();
+  ctx.beginPath();ctx.roundRect(W2-10,-H2+1,9,6,2);ctx.fill();
+  ctx.shadowBlur=0;
+
+  // ── FEUX ARRIÈRE (bas) ──
+  ctx.fillStyle='#CC0000';
+  ctx.beginPath();ctx.roundRect(-W2+1,H2-7,9,6,2);ctx.fill();
+  ctx.beginPath();ctx.roundRect(W2-10,H2-7,9,6,2);ctx.fill();
+
+  // ── PANNEAU DESTINATION ──
+  ctx.fillStyle='rgba(0,0,0,0.7)';
+  ctx.beginPath();ctx.roundRect(-14,-3,28,10,2);ctx.fill();
+  ctx.fillStyle='#FFD700';
+  ctx.font='bold 8px Boogaloo';ctx.textAlign='center';
+  ctx.fillText('ADJAMÉ 047',0,6);
+
+  // ── PUB SPONSOR SUR LE BUS ──
+  if(SPONSORS.bus.active){
+    // Bande publicitaire sur le flanc
+    ctx.fillStyle=SPONSORS.bus.couleurBande;
+    ctx.fillRect(-W2, H2-10, bus.w, 10);
+    // Texte sponsor
+    ctx.fillStyle=SPONSORS.bus.couleurTexte;
+    ctx.font='bold 6px Boogaloo';ctx.textAlign='center';
+    ctx.fillText(SPONSORS.bus.ligne1, 0, H2-6);
+    // Site web (très petit)
+    ctx.fillStyle='rgba(255,255,255,0.7)';
+    ctx.font='5px Nunito';
+    ctx.fillText(SPONSORS.bus.ligne2, 0, H2-1);
+  }
+
+  // ── MIROIRS LATÉRAUX ──
+  ctx.fillStyle='#444';
+  ctx.fillRect(-W2-5,-H2+8,5,6);
+  ctx.fillRect(W2,-H2+8,5,6);
+
+  // ── ANTENNE ──
+  ctx.strokeStyle='#888';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(W2-8,-H2);ctx.lineTo(W2-8,-H2-12);ctx.stroke();
+  ctx.fillStyle='#FF4444';ctx.beginPath();ctx.arc(W2-8,-H2-12,2,0,Math.PI*2);ctx.fill();
+
+  // ── FUMÉE ÉCHAPPEMENT ──
+  const smokeAlpha=0.3+Math.sin(frame*0.1)*0.1;
+  for(let i=0;i<3;i++){
+    ctx.globalAlpha=smokeAlpha*(1-i*0.25);
+    ctx.fillStyle='#aaa';
+    const so=Math.sin(frame*0.05+i)*3;
+    ctx.beginPath();ctx.arc(-W2+8+so,H2+8+i*8,3+i*2,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // ── KLAXON ──
+  if(keys[' ']){
+    ctx.font='18px sans-serif';ctx.textAlign='left';
+    ctx.fillText('📢',W2+8,-8);
+    ctx.fillStyle='rgba(255,165,0,0.3)';
+    ctx.beginPath();ctx.arc(W2+14,-4,18,0,Math.PI*2);ctx.fill();
+  }
+
+  // ── TURBO ──
+  if(activePowerup==='turbo'){
+    ctx.fillStyle='#FF6B00';ctx.globalAlpha=0.7+Math.random()*0.3;
+    ctx.beginPath();
+    ctx.moveTo(-W2+4,H2+2);ctx.lineTo(W2-4,H2+2);
+    ctx.lineTo(W2-8,H2+18+Math.random()*8);ctx.lineTo(0,H2+28+Math.random()*12);
+    ctx.lineTo(-W2+8,H2+18+Math.random()*8);ctx.closePath();ctx.fill();
+    ctx.globalAlpha=1;
+  }
+
+  // ── BOUCLIER ──
+  if(activePowerup==='shield'){
+    ctx.strokeStyle=`rgba(77,184,255,${0.5+Math.sin(frame*0.15)*0.3})`;
+    ctx.lineWidth=3;ctx.shadowBlur=15;ctx.shadowColor='#4DB8FF';
+    ctx.beginPath();ctx.roundRect(-W2-8,-H2-8,bus.w+16,bus.h+16,10);ctx.stroke();
+    ctx.shadowBlur=0;
+  }
+
+  ctx.restore();
+}
+
+function updateHUD(){
+  document.getElementById('score-val').textContent=score.toLocaleString()+' FCFA';
+  document.getElementById('level-val').textContent=`${level}/10`;
+  const hearts=['','❤️','❤️❤️','❤️❤️❤️','❤️❤️❤️❤️','❤️❤️❤️❤️❤️'];
+  document.getElementById('lives-val').textContent=hearts[Math.max(0,lives)]||'💔';
+  const sp=Math.min(100,(gameSpeed/9)*100);
+  document.getElementById('speed-fill').style.width=sp+'%';
+}
+
+// ── GAME LOOP ──
+let lastTs=0;
+function loop(ts){
+  const dt=Math.min((ts-lastTs)/16.67,3);lastTs=ts;
+  if(state==='playing'){ update(dt); draw(); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ── CONTRÔLE ÉTAT ──
+function pickBus(el,color){
+  document.querySelectorAll('.bus-opt').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');BUS_COLOR=color;
+}
+
+function startGame(){
+  state='playing';
+  document.getElementById('screen-menu').style.display='none';
+  document.getElementById('screen-gameover').style.display='none';
+  document.getElementById('hud').style.display='block';
+  if('ontouchstart' in window) document.getElementById('mobile-btns').style.display='flex';
+  initGame();
+  showMsg('🚌 GBAKA RUSH !<br><span style="font-size:22px">← → pour changer de file !</span>');
+}
+
+function openSponsorLink(){
+  if(SPONSORS.gameover.lien && SPONSORS.gameover.lien !== 'https://www.votresite.ci'){
+    window.open(SPONSORS.gameover.lien, '_blank');
+  }
+}
+
+function endGame(reason){
+  state='gameover';
+  if(score>bestScore){bestScore=score;localStorage.setItem('gbaka_best',score);}
+  document.getElementById('screen-gameover').style.display='flex';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('powerup-hud').style.display='none';
+  document.getElementById('mobile-btns').style.display='none';
+  document.getElementById('go-score').textContent=score.toLocaleString()+' FCFA';
+  document.getElementById('go-best').textContent=`🏆 Meilleur: ${bestScore.toLocaleString()} FCFA`;
+  document.getElementById('go-reason').textContent=reason;
+  document.getElementById('go-dist').textContent=Math.floor(distance);
+  document.getElementById('go-clients').textContent=clientsDelivered;
+  document.getElementById('go-level').textContent=level;
+  const emojis={'Voiture':'🚗','Police !':'🚔','Chèvre !':'🐐','Moto':'🏍️','Étalage':'🏪','Nid de poule':'🕳️'};
+  document.getElementById('go-emoji').textContent=emojis[reason]||'💥';
+
+  // Bloc sponsor
+  const sp = SPONSORS.gameover;
+  if(sp.active){
+    document.getElementById('sponsor-gameover').style.display='block';
+    document.getElementById('go-sponsor-logo').textContent=sp.logo;
+    document.getElementById('go-sponsor-nom').textContent=sp.nom;
+    document.getElementById('go-sponsor-slogan').textContent=sp.slogan;
+    document.getElementById('sponsor-gameover').style.borderColor=sp.couleur+'44';
+  } else {
+    document.getElementById('sponsor-gameover').style.display='none';
+  }
+}
+
+function backToMenu(){
+  state='menu';
+  document.getElementById('screen-menu').style.display='flex';
+  document.getElementById('screen-gameover').style.display='none';
+  document.getElementById('hud').style.display='none';
+}
+</script>
+
+<script>
+// ── SERVICE WORKER PWA ──
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/service-worker.js')
+      .then(reg => console.log('✅ SW Gbaka Rush enregistré'))
+      .catch(err => console.log('SW erreur:', err));
+  });
+}
+
+// ── BANNIÈRE INSTALLATION ──
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Afficher bouton d'installation dans le menu
+  const btn = document.getElementById('btn-install');
+  if(btn) btn.style.display = 'flex';
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  const btn = document.getElementById('btn-install');
+  if(btn) btn.style.display = 'none';
+  showInstallToast('✅ Gbaka Rush installé !');
+});
+
+function installApp() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(choice => {
+    if (choice.outcome === 'accepted') {
+      showInstallToast('🎉 Installation en cours...');
+    }
+    deferredPrompt = null;
+  });
+}
+
+function showInstallToast(msg) {
+  const t = document.getElementById('install-toast');
+  if(!t) return;
+  t.textContent = msg;
+  t.style.opacity = '1';
+  t.style.transform = 'translateX(-50%) translateY(0)';
+  setTimeout(() => {
+    t.style.opacity = '0';
+    t.style.transform = 'translateX(-50%) translateY(60px)';
+  }, 3000);
+}
+</script>
+
+<!-- Toast installation -->
+<div id="install-toast" style="
+  position:fixed;bottom:24px;left:50%;
+  transform:translateX(-50%) translateY(60px);
+  background:#FF6B00;color:#000;
+  font-family:'Boogaloo',sans-serif;font-size:18px;
+  padding:12px 28px;border-radius:30px;
+  box-shadow:0 4px 20px rgba(255,107,0,0.5);
+  z-index:9999;opacity:0;
+  transition:all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  pointer-events:none;white-space:nowrap;
+"></div>
+
+</body>
+</html>
